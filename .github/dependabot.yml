@@ -34,7 +34,7 @@ updates:
       timezone: America/Los_Angeles
     # Room for every version-update group to have a PR open at once.
     # Security update PRs have their own limit and do not count here.
-    open-pull-requests-limit: 6
+    open-pull-requests-limit: 7
     labels:
       - dependencies
     assignees:
@@ -68,6 +68,12 @@ updates:
         patterns:
           - 'vitest'
           - '@vitest/*'
+      # travels declares mutative as a peer, and its majors require a matching
+      # mutative major (travels 3 needs mutative 2), so they land in one PR.
+      history:
+        patterns:
+          - 'travels'
+          - 'mutative'
       # Browser bumps change Argos snapshots and need a visual review, so keep
       # them from holding back unrelated updates.
       playwright:
