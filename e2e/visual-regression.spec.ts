@@ -3,7 +3,7 @@
  * Argos-only visual coverage for high-risk UI states.
  */
 
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 import {
   ensureGenerationAdvancedExpanded,
   ensureOutputControlsExpanded,
@@ -37,6 +37,81 @@ async function setTheme(page: Page, theme: 'light' | 'dark'): Promise<void> {
     await outputSummary.click();
     await expect(themeSelect).not.toBeVisible();
   }
+}
+
+type Box = { x: number; y: number; width: number; height: number };
+
+/** Room around a clipped capture so the tooltip's drop shadow is not cut off. */
+const CLIP_PADDING_PX = 16;
+/**
+ * Layout uses fractional pixels but scroll offsets are whole pixels, so a fully scrolled element
+ * can overhang its scroll container by under a pixel without any visible clipping.
+ */
+const SUBPIXEL_TOLERANCE_PX = 1;
+
+function contains(outer: Box, inner: Box): boolean {
+  const t = SUBPIXEL_TOLERANCE_PX;
+  return (
+    inner.x >= outer.x - t &&
+    inner.y >= outer.y - t &&
+    inner.x + inner.width <= outer.x + outer.width + t &&
+    inner.y + inner.height <= outer.y + outer.height + t
+  );
+}
+
+async function requireBox(locator: Locator): Promise<Box> {
+  const box = await locator.boundingBox();
+  expect(box, `${locator} is rendered`).not.toBeNull();
+  return box!;
+}
+
+/** Smallest whole-pixel region covering every box, padded and kept inside the viewport. */
+function clipAround(boxes: Box[], viewport: { width: number; height: number }): Box {
+  const left = Math.max(0, Math.floor(Math.min(...boxes.map((b) => b.x)) - CLIP_PADDING_PX));
+  const top = Math.max(0, Math.floor(Math.min(...boxes.map((b) => b.y)) - CLIP_PADDING_PX));
+  const right = Math.min(
+    viewport.width,
+    Math.ceil(Math.max(...boxes.map((b) => b.x + b.width)) + CLIP_PADDING_PX)
+  );
+  const bottom = Math.min(
+    viewport.height,
+    Math.ceil(Math.max(...boxes.map((b) => b.y + b.height)) + CLIP_PADDING_PX)
+  );
+  return { x: left, y: top, width: right - left, height: bottom - top };
+}
+
+/**
+ * Checks the state Argos is about to capture, after it has moved the pointer away: the tooltip is
+ * still open, it and its field group sit inside the clip, and the group is fully visible in the
+ * sidebar's scroll area rather than cut off at whatever offset the sidebar is scrolled to.
+ */
+async function expectTooltipInCapture(
+  clip: Box,
+  tooltip: Locator,
+  group: Locator,
+  scroller: Locator
+): Promise<void> {
+  await expect(tooltip).toBeVisible();
+
+  const [tooltipBox, groupBox, scrollerBox] = await Promise.all([
+    requireBox(tooltip),
+    requireBox(group),
+    requireBox(scroller)
+  ]);
+
+  const show = (box: Box): string => JSON.stringify(box);
+  expect(
+    contains(clip, tooltipBox),
+    `tooltip ${show(tooltipBox)} is inside the capture ${show(clip)}`
+  ).toBe(true);
+  expect(
+    contains(clip, groupBox),
+    `field group ${show(groupBox)} is inside the capture ${show(clip)}`
+  ).toBe(true);
+  expect(
+    contains(scrollerBox, groupBox),
+    `field group ${show(groupBox)} is not cut off by the sidebar ${show(scrollerBox)}`
+  ).toBe(true);
 }
 
 test.describe('Visual Regression', () => {
@@ -154,20 +229,35 @@ test.describe('Visual Regression', () => {
     await displaySpace.selectOption('oklch');
     await expect(displaySpace).toHaveValue('oklch');
 
-    await page.getByTestId('output-advanced-group').locator('summary').click();
+    const advancedGroup = page.getByTestId('output-advanced-group');
+    await advancedGroup.locator('summary').click();
+    // The group animates its height open; scroll only once it has reached its full size.
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+    await advancedGroup.scrollIntoViewIfNeeded();
+
     const infoButton = page.getByRole('button', { name: 'Explain OKLCH significant digits' });
     const tooltip = page.locator('#oklch-significant-digits-help');
-    await infoButton.hover();
+    // Open with focus, not hover: Argos moves the pointer to (0, 0) before capturing, which
+    // closes a hover-opened tooltip.
+    await infoButton.focus();
     await expect(tooltip).toBeVisible();
 
-    const settingsPanel = page.getByTestId('display-settings');
-    await expect(settingsPanel).toBeVisible();
+    // The tooltip is a fixed overlay that spills past the sidebar, so no single element contains
+    // it. Capture the viewport region around the group and the tooltip instead.
+    const viewport = page.viewportSize();
+    expect(viewport, 'page has a fixed viewport').not.toBeNull();
+    const clip = clipAround(
+      [await requireBox(advancedGroup), await requireBox(tooltip)],
+      viewport!
+    );
+    const sidebarScroller = page.getByTestId('app-sidebar').locator('.sidebar-inner');
 
     await maybeCaptureArgosVisual({
       page,
       testInfo,
       name: 'output-tooltip-open',
-      element: settingsPanel
+      clip,
+      beforeScreenshot: () => expectTooltipInCapture(clip, tooltip, advancedGroup, sidebarScroller)
     });
   });
 
