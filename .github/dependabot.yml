@@ -32,7 +32,9 @@ updates:
       day: tuesday
       time: '09:00'
       timezone: America/Los_Angeles
-    open-pull-requests-limit: 3
+    # Room for every version-update group to have a PR open at once.
+    # Security update PRs have their own limit and do not count here.
+    open-pull-requests-limit: 6
     labels:
       - dependencies
     assignees:
@@ -54,15 +56,52 @@ updates:
       prefix: chore
       prefix-development: chore
       include: scope
+    # Dependabot puts a dependency in the first group it matches, so the
+    # focused groups must stay above the catch-all groups at the end.
+    #
+    # Security updates are deliberately ungrouped: with one catch-all security
+    # group, a single stuck PR held every other vulnerable package back (#306).
     groups:
       # vitest and @vitest/* pin each other as exact peers, so every update,
       # majors included, must land in one PR or npm ci fails (see #297).
-      # Dependabot puts a dependency in the first group it matches, so keep
-      # this group above the catch-all groups below.
       vitest:
         patterns:
           - 'vitest'
           - '@vitest/*'
+      # Browser bumps change Argos snapshots and need a visual review, so keep
+      # them from holding back unrelated updates.
+      playwright:
+        patterns:
+          - 'playwright'
+          - '@playwright/*'
+          - '@argos-ci/*'
+        update-types:
+          - minor
+          - patch
+      # The framework packages share peer ranges and move together.
+      svelte:
+        patterns:
+          - 'svelte'
+          - 'svelte-check'
+          - '@sveltejs/*'
+          - 'vite'
+        update-types:
+          - minor
+          - patch
+      lint-tooling:
+        patterns:
+          - 'eslint*'
+          - '@eslint/*'
+          - 'typescript-eslint'
+          - 'oxlint'
+          - 'prettier*'
+          - 'globals'
+          - 'lint-staged'
+          - 'husky'
+          - '@commitlint/*'
+        update-types:
+          - minor
+          - patch
       npm-production-minor-patch:
         dependency-type: production
         patterns:
@@ -77,13 +116,3 @@ updates:
         update-types:
           - minor
           - patch
-      npm-security-production:
-        applies-to: security-updates
-        dependency-type: production
-        patterns:
-          - '*'
-      npm-security-development:
-        applies-to: security-updates
-        dependency-type: development
-        patterns:
-          - '*'
