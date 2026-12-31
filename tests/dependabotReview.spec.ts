@@ -21,6 +21,7 @@ jobs:
     uses: andrewpucci/dependency-update-advisor/.github/workflows/dependabot-review.yml@<full-sha>
     with:
       ci_workflow: .github/workflows/unit-tests.yml
+      job_timeout_minutes: 30
     secrets:
       llm_api_key: \${{ secrets.llm_api_key }}
       review_app_client_id: \${{ secrets.review_app_client_id }}
@@ -44,13 +45,19 @@ describe('shared Dependabot reviewer', () => {
     expect(workflow).toMatch(/^ {2}pull_request:$/m);
   });
 
-  it('uses the approved provider and model, and sends no source excerpts', async () => {
+  it('uses the approved provider, model and limits, and sends no source excerpts', async () => {
     const config: unknown = JSON.parse(await readGitHubFile('dependabot-review.json'));
 
     expect(config).toEqual({
       version: 1,
       analysis: { provider: 'mistral', model: 'mistral-large-latest' },
-      context: { sourceRoots: ['src'], sendSourceExcerptsToModel: false }
+      context: { sourceRoots: ['src'], sendSourceExcerptsToModel: false },
+      limits: {
+        coverage: { packetChanges: 256, workflows: 8 },
+        githubRequests: { upstream: 768, snapshot: 60, session: 60 },
+        evidence: { deadlineMs: 300000 },
+        analysis: { maxConcurrentCalls: 4 }
+      }
     });
   });
 });

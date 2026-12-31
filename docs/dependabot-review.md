@@ -27,16 +27,44 @@ runs PR code, and uses no artifacts or caches.
 
 - **CI workflow: `Unit Tests`.** Dependabot PRs also run `E2E Tests`, but the caller can follow only
   one. `Unit Tests` finishes sooner, doesn't depend on Argos, and has no manual trigger. The reviewer
-  runs whether CI passed or failed, and doesn't judge the result, so check CI separately.
+  runs whether CI passed or failed, and doesn't judge the result, so check CI separately. It skips a
+  run started by someone else's push to a Dependabot branch, whichever workflow it follows.
 - **Provider and model:** Mistral, `mistral-large-latest`, the same as the first two adopters.
 - **Source excerpts: off.** No source lines are sent to the model. Turning them on needs the
   disclosure review in the
   [adoption contract](https://github.com/andrewpucci/dependency-update-advisor/blob/main/docs/specs/SPEC-repo-adoption.md)
   first. `sourceRoots` has no effect while they're off.
-- **Policy and limits: shared defaults.** On 2026-12-31, the largest of the seven open Dependabot PRs
-  (#334) changed 38 lockfile packages, against a default limit of 160. The reviewer rejects a PR over
-  the limit whole. If that happens, see the
-  [budget guide](https://github.com/andrewpucci/dependency-update-advisor/blob/main/docs/budget-guide.md).
+- **Policy: shared defaults.**
+- **Limits: raised for large PRs.** See [Limits](#limits).
+
+### Limits
+
+The reviewer rejects a PR whole if it has more changes than `packetChanges`, which defaults to 160. On
+2026-12-31, the reviewer's own inventory code (revision `c689e5e3`) counted the changes in all 231
+Dependabot PRs opened here so far:
+
+| Changes      | PRs | Notes                                                                            |
+| ------------ | --- | -------------------------------------------------------------------------------- |
+| 160 or fewer | 219 | The median is 4                                                                  |
+| 161 to 256   | 6   | Includes #288 and #315, which merged, and #306, a security update of one package |
+| Over 256     | 6   | #298, #301, #302, #305, #308 and #309, none merged                               |
+
+The six largest were all `npm-development-minor-patch` PRs from before that group was split on
+2026-12-14. The split doesn't prevent every large PR: #315 came after it, and its 4 updates made 227
+changes. So the config uses the limits the second adopter used in its live trials:
+
+- `packetChanges` is 256. The default 32 model calls of 8 updates each can't assess more than that.
+- `upstream` is 768 requests. The second adopter's review of a 164-package PR used 588.
+- `snapshot`, `session` and `workflows` are lower, to make room under a shared request maximum. This
+  repository has five workflow files, and no Dependabot PR has changed more than three.
+- `deadlineMs`, `maxConcurrentCalls` and the caller's `job_timeout_minutes` give large reviews time to
+  finish.
+
+The largest live review in the first two adoption records covered 165 updates, so a PR near 256 may
+still end incomplete. Several large reviews in the same hour can also use up the repository's GitHub request
+quota. The
+[budget guide](https://github.com/andrewpucci/dependency-update-advisor/blob/main/docs/budget-guide.md)
+explains each setting.
 
 ## Inventory, 2026-12-31
 
@@ -48,8 +76,8 @@ runs PR code, and uses no artifacts or caches.
 - **Branch rules on `main`:** classic branch protection with one approval, approval of the last push,
   signed commits, resolved conversations and a locked branch. Administrators can bypass it. No status
   checks are required, and there are no rulesets.
-- **Lockfile:** every package entry has a download URL and a hash, on `main` and on all seven open
-  Dependabot PRs. Missing ones left the second adopter's rehearsal incomplete.
+- **Lockfile:** every package entry has a download URL and a hash, on `main` and on all 231 Dependabot
+  PRs. Missing ones left the second adopter's rehearsal incomplete.
 - **Credentials:** workflows used only `ARGOS_TOKEN` before the adoption. The reviewer needs the
   Actions secrets `llm_api_key`, `review_app_client_id` and `review_app_private_key`. Whether they
   exist, and where the App is installed, still needs a maintainer to confirm.
