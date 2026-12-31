@@ -79,11 +79,12 @@ Playwright interaction locally.
 
 Test layers - **all must pass before commit**:
 
-| Layer         | What                                              | File pattern                                            |
-| ------------- | ------------------------------------------------- | ------------------------------------------------------- |
-| Unit (server) | Pure functions, algorithms, isolated modules      | `src/**/*.{test,spec}.{js,ts}` (excluding `.dom` tests) |
-| Unit (dom)    | Component rendering, user events, ARIA            | `src/**/*.dom.{test,spec}.{js,ts}`                      |
-| E2E           | Full user flows, visual output, drag interactions | `e2e/*.spec.ts`                                         |
+| Layer         | What                                               | File pattern                                            |
+| ------------- | -------------------------------------------------- | ------------------------------------------------------- |
+| Unit (server) | Pure functions, algorithms, isolated modules       | `src/**/*.{test,spec}.{js,ts}` (excluding `.dom` tests) |
+| Unit (dom)    | Component rendering, user events, ARIA             | `src/**/*.dom.{test,spec}.{js,ts}`                      |
+| Unit (repo)   | Contracts for repository config, such as workflows | `tests/**/*.{test,spec}.{js,ts}`                        |
+| E2E           | Full user flows, visual output, drag interactions  | `e2e/*.spec.ts`                                         |
 
 **Testing principles:**
 
@@ -189,6 +190,12 @@ Husky hooks are installed automatically by `npm install` (via `prepare`):
 - `pre-push`: `npm run check` and `npm run test:unit -- --run`
 - `commit-msg`: commitlint conventional-commit validation
 - Allowed commit types: `feat`, `fix`, `tweak`, `refactor`, `test`, `docs`, `chore`
+
+## Dependabot reviewer
+
+An advisory reviewer comments on Dependabot PRs. Read `docs/dependabot-review.md` before changing its
+caller or config, or renaming the `Unit Tests` workflow, which triggers it. Never make its
+`dependabot-review` status a required check.
 
 ## PR guidelines
 
