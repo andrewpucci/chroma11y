@@ -8,9 +8,8 @@ PRs. The reviewer posts one comment and a `dependabot-review` commit status. Bot
 [Issue #284](https://github.com/andrewpucci/chroma11y/issues/284) tracks the adoption, and its trial
 records belong there.
 
-**Current stage: no-write rehearsal.** The caller is pinned to
-`a258af8deb6d8cb6495f4d9023e3510d5aef98f8`, which posts nothing to PRs. Its job always fails, by
-design. Update this section when the pin changes.
+**Current stage: live trials.** The caller is pinned to
+`8587bb5143ebac1eb946a636ad51293ff18f0cac`, which posts to PRs. The first two adopters run the same revision. Update this section when the pin changes.
 
 ## How it runs
 
@@ -78,9 +77,10 @@ explains each setting.
   checks are required, and there are no rulesets.
 - **Lockfile:** every package entry has a download URL and a hash, on `main` and on all 231 Dependabot
   PRs. Missing ones left the second adopter's rehearsal incomplete.
-- **Credentials:** workflows used only `ARGOS_TOKEN` before the adoption. The reviewer needs the
-  Actions secrets `llm_api_key`, `review_app_client_id` and `review_app_private_key`. Whether they
-  exist, and where the App is installed, still needs a maintainer to confirm.
+- **Credentials:** workflows used only `ARGOS_TOKEN` before the adoption. The rehearsal showed that the
+  Actions secrets `llm_api_key`, `review_app_client_id` and `review_app_private_key` are set, and that
+  the App can write issues and commit statuses here. It didn't test `Pull requests: write`, which live
+  revisions also request, or show which other repositories the App is installed on.
 
 ## Rollout
 
@@ -88,11 +88,22 @@ explains each setting.
    [setup guide](https://github.com/andrewpucci/dependency-update-advisor/blob/main/docs/adoption-setup.md)
    before merging the caller. If you reuse the App the other adopters share, generate a separate
    private key for this repository.
-2. **Rehearse.** Merge the caller, then rerun `Unit Tests` on an open Dependabot PR. The review job's
-   log must show `no-write rehearsal recorded` and `nothing was published`, and the PR must gain no
-   comment or status from the App.
-3. **Go live.** Re-pin to `c689e5e3f4addff20f225162bd701c3c4fd843b2`, or a later revision that has
-   passed its own checks.
+2. **Rehearse.** Done on 2026-12-31 with the caller pinned to
+   `a258af8deb6d8cb6495f4d9023e3510d5aef98f8`, the last revision that posts nothing. Its job always
+   fails, by design.
+
+   | Review run    | Trigger               | Result                                                         |
+   | ------------- | --------------------- | -------------------------------------------------------------- |
+   | `53049831217` | Push to `main`        | Skipped as `ineligible`                                        |
+   | `53049864782` | #339, opened that day | `model-unavailable (reference)` after one 61-second model call |
+   | `53050173132` | #337, CI rerun        | `model-unavailable (reference)` after one 59-second model call |
+
+   Each log ended `nothing was published`. #337's comments, statuses and head were the same before and
+   after. `reference` means the model's reply cited evidence wrongly. That revision doesn't retry a
+   rejected reply; the live one retries once and repairs some citation mistakes.
+
+3. **Go live.** Check that the App has `Pull requests: write`, then merge the re-pin. Without that
+   permission, the token step fails and no review runs.
 4. **Prove a success.** Rerun `Unit Tests` on a Dependabot PR's current head. `dependabot-review` must
    be `success` on that head, and the App's one comment must name it.
 5. **Prove stale runs are rejected.** Comment `@dependabot rebase` on that PR. After the new head's
