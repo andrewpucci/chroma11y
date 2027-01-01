@@ -8,8 +8,8 @@ PRs. The reviewer posts one comment and a `dependabot-review` commit status. Bot
 [Issue #284](https://github.com/andrewpucci/chroma11y/issues/284) tracks the adoption, and its trial
 records belong there.
 
-**Current stage: live trials.** The caller is pinned to
-`8587bb5143ebac1eb946a636ad51293ff18f0cac`, which posts to PRs. The first two adopters run the same revision. Update this section when the pin changes.
+The reviewer is live, pinned to `8587bb5143ebac1eb946a636ad51293ff18f0cac`, the revision the first two
+adopters run. Its trials passed on 2027-01-01.
 
 ## How it runs
 
@@ -77,43 +77,33 @@ explains each setting.
   checks are required, and there are no rulesets.
 - **Lockfile:** every package entry has a download URL and a hash, on `main` and on all 231 Dependabot
   PRs. Missing ones left the second adopter's rehearsal incomplete.
-- **Credentials:** workflows used only `ARGOS_TOKEN` before the adoption. The rehearsal showed that the
-  Actions secrets `llm_api_key`, `review_app_client_id` and `review_app_private_key` are set, and that
-  the App can write issues and commit statuses here. It didn't test `Pull requests: write`, which live
-  revisions also request, or show which other repositories the App is installed on.
+- **Credentials:** workflows used only `ARGOS_TOKEN` before the adoption. The reviewer adds the Actions
+  secrets `llm_api_key`, `review_app_client_id` and `review_app_private_key`.
+- **App:** `dependency-update-advisor`, shared with the other adopters. On 2027-01-01 it was installed
+  on four selected repositories: `andrewpucci.com`, `chroma11y`, `dependency-update-advisor` and
+  `shotplot`, the planned fourth adopter. A leaked key reaches all four.
 
-## Rollout
+## Trials
 
-1. **Set up credentials.** Follow the
-   [setup guide](https://github.com/andrewpucci/dependency-update-advisor/blob/main/docs/adoption-setup.md)
-   before merging the caller. If you reuse the App the other adopters share, generate a separate
-   private key for this repository.
-2. **Rehearse.** Done on 2026-12-31 with the caller pinned to
-   `a258af8deb6d8cb6495f4d9023e3510d5aef98f8`, the last revision that posts nothing. Its job always
-   fails, by design.
+The rehearsal ran with the caller pinned to `a258af8deb6d8cb6495f4d9023e3510d5aef98f8`, the last
+revision that posts nothing. The live trials ran on the current pin, on #337.
 
-   | Review run    | Trigger               | Result                                                         |
-   | ------------- | --------------------- | -------------------------------------------------------------- |
-   | `53049831217` | Push to `main`        | Skipped as `ineligible`                                        |
-   | `53049864782` | #339, opened that day | `model-unavailable (reference)` after one 61-second model call |
-   | `53050173132` | #337, CI rerun        | `model-unavailable (reference)` after one 59-second model call |
+| Trial              | Review run    | Result                                                          |
+| ------------------ | ------------- | --------------------------------------------------------------- |
+| Rehearsal, #337    | `53050173132` | `model-unavailable (reference)`; nothing published              |
+| Success            | `53061789523` | Status `success`, and one App comment naming the head           |
+| Success, new head  | `53062891381` | Status `success`; the same comment updated to name the new head |
+| Stale run          | `53063576267` | `event skipped (obsolete)`; comment and statuses unchanged      |
+| Unsupported config | `53065002854` | `invalid-config`, status `failure`; comment unchanged           |
+| Config restored    | `53065899278` | Status `success`                                                |
 
-   Each log ended `nothing was published`. #337's comments, statuses and head were the same before and
-   after. `reference` means the model's reply cited evidence wrongly. That revision doesn't retry a
-   rejected reply; the live one retries once and repairs some citation mistakes.
+`model-unavailable (reference)` means the model's reply cited evidence wrongly. The live revision
+retries a rejected reply once, but a review can still fail this way. Rerun `Unit Tests` on the PR to
+start a new review.
 
-3. **Go live.** Check that the App has `Pull requests: write`, then merge the re-pin. Without that
-   permission, the token step fails and no review runs.
-4. **Prove a success.** Rerun `Unit Tests` on a Dependabot PR's current head. `dependabot-review` must
-   be `success` on that head, and the App's one comment must name it.
-5. **Prove stale runs are rejected.** Comment `@dependabot rebase` on that PR. After the new head's
-   review finishes, rerun `Unit Tests` for the old commit. The log must show
-   `event skipped (obsolete)`, and the comment and statuses must not change.
-6. **Prove a bad config fails safely.** Merge a PR that sets `"version": 2` in the config, then rerun
-   `Unit Tests` on the Dependabot PR. The status must be `failure` and the older comment unchanged.
-   `Unit Tests` fails on `main` until you revert that PR, because the config test rejects it.
-7. **Record it.** Post the revisions, commands, observed heads and statuses, and rehearsal findings on
-   issue #284. Keep secrets, raw model payloads and private links out.
+To change the pin, use a full commit SHA from the shared repository's `main` that has passed its own
+checks, update this page, then rerun `Unit Tests` on a Dependabot PR's current head. `dependabot-review`
+must be `success`, and the App's one comment must name that head.
 
 ## Rollback
 
